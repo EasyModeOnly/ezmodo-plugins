@@ -75,6 +75,12 @@ Running against a local checkout, two more:
     response's `manifest.needsSummary` with `update_manifest_entries`.
 14. **Pass `changedFiles`** when creating or updating a task, so the work
     resolves to the features that own those paths.
+15. **Rename, move and find references with the code tools**, not grep and
+    hand edits: `rename_symbol`, `move_file`, `organize_imports`,
+    `find_references`, `go_to_definition`. They go through the language
+    server, so comments, strings and unrelated names are left alone. Writes
+    preview by default; apply with `dryRun:false` and the `planId`, then run
+    the build command the result names.
 <!-- mcp:local:end -->
 
 The sections below are the same contract in full.
@@ -162,6 +168,19 @@ gap in the feature map, not a reason to invent a feature.
 freezes gate on it, and estimation weights past tasks of the same kind. Omitted,
 the task is stored as `feature`.
 
+**Read `possibleDuplicates` on the create response.** When EzModo's judge is
+confident the new task (or feature) duplicates existing ones, the response
+lists them as `[{ref, title, probability}]`. The create already happened. Open
+the refs; if one is the same work, tell your person and continue on that one
+rather than the new task. Absent means no confident match, not proof there is
+none.
+
+**`decide` answers quick typed questions** (which task type, which of these
+features, is this a duplicate) from the workspace's own history, without
+spending your tokens. Use it only for the keys it lists. An `unsure` answer
+means decide yourself or ask your person, never "no". Don't use it for anything
+that needs reasoning, reading code or exact computation.
+
 ## Multi-scope work
 
 Work spanning several parts of the codebase (api and web, say), or a large
@@ -221,7 +240,7 @@ Pick the kind by what you need:
 | You need | Ask with |
 |---|---|
 | A choice between options ("which of these?", "your call") | `manage_decision action:"create"` with `taskId`, `question`, `choices` and a `recommendation`. On a task the person answers it, and the answer is the decision record |
-| A step only a person can do (a console screen, a secret, a UI-only setting) | `manage_question action:"create" kind:"todo"`: say exactly what, and put a deep link to the exact place in `link` |
+| A step only a person can do (a console screen, a secret, a UI-only setting) | `manage_question action:"create" kind:"todo"`: say exactly what, and put where in `link` (a ref for anything in ezmodo, see below) |
 | A free-text answer | `manage_question kind:"question"` |
 | An approval that happens somewhere else (a PR, a store console) | `manage_question kind:"approval"` with `link` to where. Nobody approves from the card |
 
@@ -229,8 +248,16 @@ Pick the kind by what you need:
 manage_question action:"create" taskId:… kind:"todo" blocking:true
   title:"Remove the empty assignee from T:357, T:358 and T:359"
   body:"The API can't change assignees on existing tasks, so this one is in the UI. …"
-  link:"https://ezmodo.com/emo/projects/ezmodo/tasks/357"
+  link:"T:357"
 ```
+
+- **Never type an ezmodo URL.** For anything in ezmodo, pass its ref as `link`
+  (`DOC:story-threads`, `T:357`, `web/E:7`, `F:12`): the server turns it into
+  the page's URL and stores that, and refuses a ref that names nothing you can
+  see. Or copy the `webUrl` an ezmodo response gave you: every entity with a
+  ref carries one. A hand-typed ezmodo URL that matches no page (`/documents/`
+  for `/docs/`) is saved but comes back in `warnings`; fix it then. Only
+  links outside ezmodo (a PR, a console screen) go in as full URLs.
 
 - **Ask on the task the answer unblocks.** Use `epicId` only when no single
   task is held up.
@@ -319,6 +346,49 @@ what you are mid-way through, and which files you have changed.
 about to write (`path:"web/src/components/marketing/pricing-hero.tsx"`). A
 project can have several themes, each owning code paths; the path picks the one
 for that surface, and `themeReason` says why it was chosen.
+
+## Code changes: use the code tools
+
+In a local checkout the MCP server has language-server tools: gopls for Go,
+tsserver for TS/JS, the Dart analysis server for Flutter. Reach for them before
+search-and-replace whenever the change is about a **symbol** rather than a
+string:
+
+| Change | Tool |
+|---|---|
+| Rename a function, type, method, variable or class everywhere | `rename_symbol` |
+| Move a TS/JS or Dart file and fix every import of it | `move_file` |
+| Rename a Go package (directory and import paths) | `move_file` with the package directory and a sibling named after the new package |
+| Sort and prune a file's imports | `organize_imports` |
+| Every use of a symbol, or where it is defined | `find_references`, `go_to_definition` |
+
+Name the symbol by `file` + `symbol` (add `occurrence` when the name appears more
+than once) or by `file` + 1-based `line`/`column`.
+
+**Preview first, then apply what you previewed.** Every write defaults to
+`dryRun:true`: nothing is written, and the result lists the files, the edit
+counts, a diff preview and a `planId`. Read it — on anything large especially.
+Then call again with `dryRun:false` and that `planId`; the write is refused if
+any file changed in between. It writes every file or none.
+
+**What it refuses, and what to do:**
+
+- Files with uncommitted changes: commit first, or pass `force:true` if mixing
+  the change into them is what you want. Merge conflicts, ignored files and
+  paths outside the checkout are always refused.
+- `not_available`: a language server or a prerequisite is missing. The message
+  names the fix (`go install golang.org/x/tools/gopls@latest`, `npm ci`,
+  `flutter pub get`). Run it or ask the person to; do not fall back to grep
+  for a rename.
+- `ready.complete: false` or a warning about an inferred project: the answer may
+  be partial. Re-run once the server has loaded, or add the missing
+  `jsconfig.json`.
+
+**After a write**, the changed files are already on the active task as
+`changedFiles`, with a knowledge item saying what changed. Run the build or
+type-check the result names under `followUp` (the tool suggests it, it does not
+run it), then commit and `link_commit` as usual. A write with no active task
+says so: start the task, or `report_untracked_work` with those files.
 
 ## Work that started without a task
 

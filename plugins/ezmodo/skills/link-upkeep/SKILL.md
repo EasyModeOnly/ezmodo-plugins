@@ -46,6 +46,14 @@ queued. That query is **bidirectional**: it returns a suggestion whether your
 task is the entity the proposal is about or the one it points at. A zero there is
 a genuine zero — do not go hunting for a broken resolver.
 
+**Ranked shared-path suggestions.** When a path is owned by several features,
+its suggestions may carry `probability` and `judgeEvidence`: how likely, from
+this workspace's own decided links, the work belongs to each feature, and the
+tasks that decided it. They arrive ordered by it. Use it to pick, but it is
+still a suggestion: accept or reject it yourself. A shared path is never
+auto-linked, whatever the probability. No `probability` means the judge had
+nothing measured to say, not that the options are equal.
+
 **To look without writing:** `preview_links` returns the same proposals and
 changes nothing.
 
