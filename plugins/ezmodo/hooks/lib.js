@@ -178,12 +178,16 @@ export function readPayload() {
   }
 }
 
-/** Emit additional context back to the model and exit successfully. */
-export function emit(text) {
+/**
+ * Emit additional context back to the model and exit successfully. The shape
+ * is the same for every event that takes it (PostToolUse, PostToolUseFailure,
+ * SessionStart, UserPromptSubmit); only the event name changes.
+ */
+export function emit(text, hookEventName = 'PostToolUse') {
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {
-        hookEventName: 'PostToolUse',
+        hookEventName,
         additionalContext: text,
       },
     })

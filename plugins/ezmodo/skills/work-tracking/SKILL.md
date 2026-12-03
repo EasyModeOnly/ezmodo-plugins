@@ -342,6 +342,29 @@ a bug in the parser" helps nobody; "the parser dropped trailing commas because
 it: `{type:"context", tags:["progress-checkpoint"]}` naming which steps are done,
 what you are mid-way through, and which files you have changed.
 
+**Write durable answers back as project facts.** Task knowledge belongs to one
+task. When answering a question — the person's or your own — turns up something
+that stays true beyond it (a convention, a gotcha, how a part of the system
+works, which command actually runs the tests), save it where the next session
+will look instead of leaving it in chat:
+
+- **A project fact**, for a line someone would otherwise rediscover:
+  `manage_fact action:"create"` with `projectId`, `title`, `content`. Put the
+  evidence in `content`: the file, command or task ref that shows it. It starts
+  `unverified`; other sessions' confirmations raise it. Set `staleAfter` when it
+  is only true for a while (a freeze, a workaround awaiting a fix). Check
+  `list_facts` first and update a near-duplicate rather than adding another.
+  Do not pin: pinning is a person's call.
+- **The relevant document**, when the answer is longer than a line or corrects
+  what a doc says: update it with `manage_document`.
+
+**Confirm and contradict the facts you used.** Relied on a fact and it held?
+`manage_fact action:"confirm"` with its `factId`; each session counts once, and
+confirmed facts are what the plugin shows every new session at start. Found one
+wrong? `manage_fact action:"contradict"` with a `note` saying what you found,
+then update or delete it if you know the right answer. An unconfirmed guess
+shown to every session is worse than no fact.
+
 **Building UI?** Call `get_design_system` first, with `path` = the file you are
 about to write (`path:"web/src/components/marketing/pricing-hero.tsx"`). A
 project can have several themes, each owning code paths; the path picks the one

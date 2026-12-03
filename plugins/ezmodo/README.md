@@ -60,7 +60,7 @@ plugins/ezmodo/
 ├── .claude-plugin/plugin.json   # the plugin manifest
 ├── commands/                    # /ezmodo:start | resume | untracked | submit | catch-up | release
 ├── skills/                      # work-tracking, link-upkeep, db-schema-snapshot, help-page-screenshots, release
-├── hooks/                       # commit linking, untracked-edit drift, ask-on-task
+├── hooks/                       # commit linking, untracked-edit drift, ask-on-task, knowledge index
 └── .mcp.json                    # the EzModo MCP server
 ```
 
@@ -139,13 +139,48 @@ a skill can do. These notice instead:
 | `link-commit-reminder` | `PostToolUse(Bash\|PowerShell)` matching a `git commit` | the full 40-char SHA, branch and subject, plus the active task's id — so `link_commit` needs no guesswork |
 | `untracked-edit-reminder` | `PostToolUse(Edit\|Write\|MultiEdit\|NotebookEdit)` | that code was edited with no active task, once per session |
 | `ask-on-task-reminder` | `Stop` | sends the session back once if its last message says "still on you" or "you'll need to" and it asked no questions (`manage_question` / `manage_decision`), to ask them on the task instead (#3832) |
+| `failure-pairs` | `PostToolUseFailure` / `PostToolUse` (`Bash\|PowerShell`) | when a failed command followed by a working variant (`tsc` → `npx tsc`) has turned up in three sessions, asks the agent once to record it as an unverified project fact (E:363 T:4205) |
+| `loop-guard` | `PostToolUseFailure`, `UserPromptSubmit` | after the same failure (tool, command or path, error with numbers masked) three times in one turn, once: re-read the task's knowledge or ask with `manage_question` instead of retrying; never blocks (E:363 T:4210) |
+| `session-start-knowledge` | `SessionStart` | a compact index of the project's pinned or confirmed facts and accepted decisions, one line each (E:363 T:4204) |
 
 They cost nothing in model context — they run in the harness and speak only when
-they have something to say. The Stop hook reads the session's transcript for
+they have something to say. The exception is `session-start-knowledge`, which
+spends at most 2,500 characters at the top of each session on purpose. The Stop hook reads the session's transcript for
 the last message and for any `manage_question` / `manage_decision` create
 (`ask-check.js`); it is silent on the continuation it caused
 (`stop_hook_active`), with no transcript or one over 64 MB, and after its first
 reminder in a session.
+
+**The knowledge index is written by the MCP server and only read by the hook**
+(E:363 T:4204). A hook has no cheap way to authenticate: the credential is the
+server's own OAuth token, an env key or the CLI's Keychain entry. So the stdio
+server writes `<git common dir>/ezmodo/knowledge-<projectId>.json` on
+`get_current_project_context` (at most every 10 minutes) and after every
+`manage_fact` write, and the hook renders it (`knowledge-index.js`). The git
+common dir, not `.ezmodo/`: a file there cannot arrive with a clone, and every
+worktree shares it. A session therefore sees what the previous one's server
+wrote. The text is sorted and carries no timestamps, so it is byte-identical
+between sessions until the knowledge changes and the prompt-cache prefix holds.
+It lists facts that are pinned (whatever their trust, since a person pinned
+them) or `machine_confirmed`/`human_reviewed`, never contested or expired ones.
+
+**The loop guard counts in a private per-session file** in the same per-user
+directory as the once-per-session markers (`session-state.js`), and a new
+prompt deletes it, so the count is per turn. It suggests and never stops the
+turn, and nothing judges the failure but string comparison (E-283). It cannot
+write to EzModo itself, so it asks the agent to note what it tried on the
+active task.
+
+**Failure pairs keep command lines and nothing else.** The session's recent
+failures sit in the private per-session directory; pairs persist per
+repository in `<git common dir>/ezmodo/failure-pairs.json`, with the ids of
+the sessions that saw them. No output or error text is stored, and a command
+is not recorded at all if it is multi-line, over 300 characters, assigns a
+variable named like a key, token, secret or password, passes `--password`,
+`--token` and the like, carries `Authorization`/`Bearer`, a `user:pass@` URL
+or a long token-like string. A session where the failing command simply
+works counts against the pair. Proposals go through the agent
+(`manage_fact action:"create"`) because the hook has no credential.
 
 **The commit hook resolves the SHA itself** rather than leaving it to the model.
 `link_commit` rejects anything but a full 40-character hash, and a model that has
