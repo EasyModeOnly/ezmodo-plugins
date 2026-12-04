@@ -3,7 +3,8 @@
  *
  * Agents only see the facts they think to look up. This puts a compact index
  * of the ones worth trusting in front of every session: confirmed or pinned
- * facts and the project's accepted decisions, one line each, the way
+ * facts, the project's accepted decisions and its pinned docs (T:4213), one
+ * line each, the way
  * get_design_system returns an index rather than every design.
  *
  * The output is part of the prompt-cache prefix, so it must be byte-identical
@@ -71,6 +72,25 @@ function decisionLine(d) {
   return `- ${ref} ${sanitizeText(d.title, LINE_CHARS - 10)}`;
 }
 
+function documentLine(d) {
+  const slug = sanitizeText(d.slug, 60);
+  const ref = /^DOC:[A-Za-z0-9._-]+$/.test(d.ref ?? '') ? d.ref : `DOC:${slug}`;
+  const title = sanitizeText(d.title, 80);
+  const summary = sanitizeText(d.summary, LINE_CHARS);
+  const body = summary && summary !== title ? `${title}: ${summary}` : title;
+  return `- ${ref} ${sanitizeText(body, LINE_CHARS - ref.length - 3)}`;
+}
+
+/** Key docs, sorted by ref so the output does not depend on the snapshot's order. */
+function documentLines(snapshot) {
+  const docs = (Array.isArray(snapshot.documents) ? snapshot.documents : [])
+    .filter((d) => d && typeof d.slug === 'string' && d.slug);
+  return docs
+    .map((d) => ({ key: String(d.ref ?? `DOC:${d.slug}`), line: documentLine(d) }))
+    .sort((a, b) => a.key.localeCompare(b.key) || a.line.localeCompare(b.line))
+    .map((d) => d.line);
+}
+
 /**
  * The index text for a snapshot, or '' when there is nothing to show. Lines
  * past the cap are dropped whole and counted in a final line.
@@ -85,16 +105,19 @@ export function renderIndex(snapshot, { now = Date.now(), max = MAX_INDEX_CHARS 
       String(a.id).localeCompare(String(b.id)))
     .map(factLine);
   const decisions = (Array.isArray(snapshot.decisions) ? snapshot.decisions : []).map(decisionLine);
-  if (facts.length === 0 && decisions.length === 0) return '';
+  const documents = documentLines(snapshot);
+  if (facts.length === 0 && decisions.length === 0 && documents.length === 0) return '';
 
   const header = [
     'EzModo project knowledge (index). Facts are pinned or confirmed by other sessions;',
-    'details with list_facts / get_decision. Confirm a fact you relied on that held',
+    'details with list_facts / get_decision / get_document. Confirm a fact you relied on that held',
     '(manage_fact action:"confirm"), contradict one that was wrong.',
   ];
   const sections = [];
   if (facts.length) sections.push(['Facts:', ...facts]);
   if (decisions.length) sections.push(['Accepted decisions:', ...decisions]);
+  // Last, so the cap drops docs before facts and decisions.
+  if (documents.length) sections.push(['Key docs (pinned):', ...documents]);
 
   const out = [...header];
   let length = out.join('\n').length;
@@ -115,6 +138,6 @@ export function renderIndex(snapshot, { now = Date.now(), max = MAX_INDEX_CHARS 
       length += line.length + 1;
     }
   }
-  if (dropped > 0) out.push(`(${dropped} more not shown: list_facts / get_decision)`);
+  if (dropped > 0) out.push(`(${dropped} more not shown: list_facts / get_decision / get_document)`);
   return out.join('\n');
 }

@@ -141,7 +141,7 @@ a skill can do. These notice instead:
 | `ask-on-task-reminder` | `Stop` | sends the session back once if its last message says "still on you" or "you'll need to" and it asked no questions (`manage_question` / `manage_decision`), to ask them on the task instead (#3832) |
 | `failure-pairs` | `PostToolUseFailure` / `PostToolUse` (`Bash\|PowerShell`) | when a failed command followed by a working variant (`tsc` → `npx tsc`) has turned up in three sessions, asks the agent once to record it as an unverified project fact (E:363 T:4205) |
 | `loop-guard` | `PostToolUseFailure`, `UserPromptSubmit` | after the same failure (tool, command or path, error with numbers masked) three times in one turn, once: re-read the task's knowledge or ask with `manage_question` instead of retrying; never blocks (E:363 T:4210) |
-| `session-start-knowledge` | `SessionStart` | a compact index of the project's pinned or confirmed facts and accepted decisions, one line each (E:363 T:4204) |
+| `session-start-knowledge` | `SessionStart` | a compact index of the project's pinned or confirmed facts and accepted decisions, and its pinned docs (title and one-line summary, never a body), one line each (E:363 T:4204, T:4213) |
 | `token-usage` | `Stop`, `PreToolUse(manage_task)` | nothing: spools the session's token counts for the active task, which the MCP server uploads (E:363 T:4209) |
 
 They cost nothing in model context — they run in the harness and speak only when

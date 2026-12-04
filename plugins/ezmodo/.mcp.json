@@ -5,7 +5,8 @@
       "args": ["-y", "-p", "@ezmodo/mcp-server@latest", "ezmodo-mcp-server"],
       "env": {
         "EZMODO_API_KEY": "${EZMODO_API_KEY:-}",
-        "EZMODO_API_URL": "${EZMODO_API_URL:-}"
+        "EZMODO_API_URL": "${EZMODO_API_URL:-}",
+        "EZMODO_TOOLS": "${EZMODO_TOOLS:-all}"
       }
     }
   }
