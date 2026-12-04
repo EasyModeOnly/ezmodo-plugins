@@ -60,7 +60,7 @@ plugins/ezmodo/
 ├── .claude-plugin/plugin.json   # the plugin manifest
 ├── commands/                    # /ezmodo:start | resume | untracked | submit | catch-up | release
 ├── skills/                      # work-tracking, link-upkeep, db-schema-snapshot, help-page-screenshots, release
-├── hooks/                       # commit linking, untracked-edit drift, ask-on-task, knowledge index
+├── hooks/                       # commit linking, untracked-edit drift, ask-on-task, knowledge index, token usage
 └── .mcp.json                    # the EzModo MCP server
 ```
 
@@ -142,6 +142,7 @@ a skill can do. These notice instead:
 | `failure-pairs` | `PostToolUseFailure` / `PostToolUse` (`Bash\|PowerShell`) | when a failed command followed by a working variant (`tsc` → `npx tsc`) has turned up in three sessions, asks the agent once to record it as an unverified project fact (E:363 T:4205) |
 | `loop-guard` | `PostToolUseFailure`, `UserPromptSubmit` | after the same failure (tool, command or path, error with numbers masked) three times in one turn, once: re-read the task's knowledge or ask with `manage_question` instead of retrying; never blocks (E:363 T:4210) |
 | `session-start-knowledge` | `SessionStart` | a compact index of the project's pinned or confirmed facts and accepted decisions, one line each (E:363 T:4204) |
+| `token-usage` | `Stop`, `PreToolUse(manage_task)` | nothing: spools the session's token counts for the active task, which the MCP server uploads (E:363 T:4209) |
 
 They cost nothing in model context — they run in the harness and speak only when
 they have something to say. The exception is `session-start-knowledge`, which
@@ -163,6 +164,23 @@ wrote. The text is sorted and carries no timestamps, so it is byte-identical
 between sessions until the knowledge changes and the prompt-cache prefix holds.
 It lists facts that are pinned (whatever their trust, since a person pinned
 them) or `machine_confirmed`/`human_reviewed`, never contested or expired ones.
+
+**Token usage is read by the hook and sent by the MCP server** (E:363 T:4209),
+the same split as the knowledge index. The hook reads only what the session's
+transcript and its subagents' transcripts gained since its last run (byte
+offsets in the per-session state file), counts each model response once by
+message id (Claude Code writes one line per content block, each repeating the
+usage), and keeps input, output, cache-read and cache-creation tokens apart
+with the model id. Each response goes to the task active in the worktree it ran
+in (`<git-dir>/ezmodo-active-session.json`); with none active it is dropped.
+It fires on `Stop` and just before `manage_task`, so usage up to a status
+change stays with the task being left. Spool files go to
+`<git common dir>/ezmodo/token-usage/`; the stdio server uploads them after a
+tool call (at most once a minute, at once after `manage_task`) and deletes each
+when the API has it. Re-sending is harmless: the API keys usage on session and
+message id. No prompt, tool call or output leaves the transcript. Cost per task
+and per epic is on `get_task` / `get_epic` as `tokenCost`, priced at read time
+from `api/internal/core/tokencost/prices.go`.
 
 **The loop guard counts in a private per-session file** in the same per-user
 directory as the once-per-session markers (`session-state.js`), and a new
