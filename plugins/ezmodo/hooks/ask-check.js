@@ -91,7 +91,7 @@ export function askReminder({ transcript, lastMessage }) {
     '',
     'Ask each item on the task it holds up instead:',
     '- options to choose between: manage_decision action:"create" with taskId, question, choices, recommendation',
-    '- a step only a person can do, a free-text answer, or an approval elsewhere:',
+    '- a step only a person can do, a free-text answer, or an approval (pass choices for a design with options):',
     '  manage_question action:"create" with taskId, kind (todo | question | approval), title, body, link;',
     '  blocking:true if the task cannot go on without it',
     '- asking only because the API cannot do it? File that gap as a task too.',

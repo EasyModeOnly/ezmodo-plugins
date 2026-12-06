@@ -242,7 +242,7 @@ Pick the kind by what you need:
 | A choice between options ("which of these?", "your call") | `manage_decision action:"create"` with `taskId`, `question`, `choices` and a `recommendation`. On a task the person answers it, and the answer is the decision record |
 | A step only a person can do (a console screen, a secret, a UI-only setting) | `manage_question action:"create" kind:"todo"`: say exactly what, and put where in `link` (a ref for anything in ezmodo, see below) |
 | A free-text answer | `manage_question kind:"question"` |
-| An approval that happens somewhere else (a PR, a store console) | `manage_question kind:"approval"` with `link` to where. Nobody approves from the card |
+| An approval (a design, a plan, a PR, a store console) | `manage_question kind:"approval"` with `link` to it. The person answers on the card with **Approve** or **Request changes** (a note is required to request changes), and you get `answer.verdict` (`approved` or `changes_requested`), `answer.picks`, `answer.note` and a plain-words `answer.text`. Design with options in it? Pass them as `choices`, not as lettered lines in the body (see below) |
 
 ```
 manage_question action:"create" taskId:… kind:"todo" blocking:true
@@ -250,6 +250,21 @@ manage_question action:"create" taskId:… kind:"todo" blocking:true
   body:"The API can't change assignees on existing tasks, so this one is in the UI. …"
   link:"T:357"
 ```
+
+- **Approving a design with options in it? Pass `choices`.** One per option
+  you would otherwise write as "A. … / B. …" in the body, each with its
+  options and the one you suggest. The card shows a picker per choice with
+  your suggestion selected, and `answer.picks` comes back with only the ones
+  the person changed (choice id to option id). An approved review closes the
+  question as `done`, a request for changes as `answered` with their note:
+  act on both before going on.
+
+  ```
+  manage_question action:"create" taskId:… kind:"approval" link:"D:162"
+    title:"Approve the design for answering approvals?"
+    choices:[{id:"A", label:"Note on Request changes", suggested:"required",
+              options:[{id:"required", label:"Required"}, {id:"optional", label:"Optional"}]}]
+  ```
 
 - **Never type an ezmodo URL.** For anything in ezmodo, pass its ref as `link`
   (`DOC:story-threads`, `T:357`, `web/E:7`, `F:12`): the server turns it into

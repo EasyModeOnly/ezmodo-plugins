@@ -45,7 +45,8 @@ Work through, in order:
    message: `manage_decision action:"create"` with `taskId`, `question`,
    `choices` and a `recommendation` when there are options;
    `manage_question action:"create"` with `kind` `todo` (and a deep `link` to
-   the exact place), `question` or `approval` otherwise. `blocking:true` if
+   the exact place), `question` or `approval` otherwise (an approval of a
+   design with options in it passes them as `choices`). `blocking:true` if
    the task can't go on without it. If you are asking only because the API
    can't do something, file that gap as a task too and name it in the
    question. See the **EzModo Work Tracking** skill, "Things only a person
