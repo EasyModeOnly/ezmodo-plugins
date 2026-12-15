@@ -1,0 +1,9 @@
+{
+  "name": "ezmodo-plugins-ci",
+  "private": true,
+  "description": "GENERATED from the EzModo monorepo (.github/mirror-files/plugins/ci). Runs the plugin hook tests in this mirror's smoke workflow; not part of the plugin.",
+  "type": "module",
+  "devDependencies": {
+    "jest": "30.5.2"
+  }
+}

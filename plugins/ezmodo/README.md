@@ -322,7 +322,7 @@ still the tip of `main`.
 
 | Variable | Required | Meaning |
 |---|---|---|
-| `EZMODO_API_KEY` | no | Your key from https://ezmodo.com/settings/api-keys. No expiry unless you set one. |
+| `EZMODO_API_KEY` | no | Your key from https://ezmodo.com/settings/api-keys (paid plans only; on a free plan, sign in with `authenticate` instead). No expiry unless you set one. |
 | `EZMODO_API_URL` | no | Override the API base, e.g. `http://localhost:8787/api` against a local stack. |
 | `EZMODO_OAUTH_SCOPES` | no | Space-separated scopes to request at sign-in. Defaults to read + write. |
 

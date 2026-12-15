@@ -1,6 +1,6 @@
 ---
 name: EzModo Release
-description: Use when the user asks to bump versions for a release, runs /ezmodo:release, pastes a release hand-off from the EzModo Release wizard (a version or a release run id), or asks how this repo is versioned. Covers reading each deliverable's versioning settings, editing version files per format, bump groups, git tags, opening the bump PR, finishing a release run's manual bumps, and detecting versioning for deliverables that have none set up.
+description: Use when the user asks to bump versions for a release, runs /ezmodo:release, pastes a release hand-off from the EzModo Release wizard (a version or a release run id), or asks how this repo is versioned. Covers reading each deliverable's versioning settings, editing version files per format, bump groups, git tags, opening the bump PR, finishing a release run's manual bumps, detecting versioning for deliverables that have none set up, and naming release milestones.
 ---
 
 # EzModo Release
@@ -49,6 +49,26 @@ If the user names one member, say that the others come along, and bump them all.
 
 `manage_deliverable action:"next_version"` **reserves** the version (it starts
 the release), so call it only when the user wants EzModo to assign one.
+
+## Milestones are named, not numbered
+
+A version belongs to a deliverable, not to a milestone. When you create a
+milestone for a release (`manage_milestone action:"create"`, type `version`),
+give it a **name** that says what ships ("Feature Compendium", "Faster sync")
+and leave `version` empty. A release run then picks each deliverable's own
+next version, so api can go 1.7.8 → 1.7.9 while cli goes 0.22.0 → 0.23.0
+in the same milestone.
+
+- Number a milestone only for a deliberate product moment the user asks for,
+  such as "1.8.0 General Release".
+- Don't renumber or rename an existing milestone without the user's OK, and
+  never clear the version of one that has shipped.
+- Pick a name no other milestone in the project has, shipped ones included:
+  the changelog entry's address comes from it.
+- Its changelog entry (`manage_changelog action:"draft"`) is titled with the
+  name and addressed by it, kebab-cased (`/changelog/feature-compendium`, with
+  `-2` added when taken); the public page dates it by its ship date. Entries
+  already published keep their titles and addresses.
 
 ## Bump by source
 
