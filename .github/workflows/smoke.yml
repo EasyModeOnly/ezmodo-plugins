@@ -1,0 +1,117 @@
+name: Plugin smoke
+
+# GENERATED. This file lives in the EzModo monorepo at
+# .github/mirror-files/plugins/.github/workflows/smoke.yml and is copied here
+# by public-mirror.yml, with the harness it runs (scripts/ci/, ci/). An edit
+# made in this repo is overwritten by the next sync.
+#
+# Validates, installs and connects the plugin the way a user does, on macOS
+# and Windows, and runs the hook unit tests there (Windows paths and shells are
+# the part only a Windows runner can check). See scripts/ci/plugin-smoke.mjs.
+#
+# WHY HERE (T:4011). This repo is public, so its GitHub-hosted minutes are
+# free; in the private monorepo a macOS minute bills as ten, and the release of
+# 1.6.2 stalled when that budget ran out. The monorepo still runs the Linux leg
+# on its own runners.
+#
+# WHEN. For a plugin release, the monorepo's public-mirror.yml pushes the
+# release commit to the `release-candidate` branch here, dispatches this on
+# that branch and follows it. Only when it passes does the same commit move to
+# main, which is what /plugin marketplace add reads. So customers never get a
+# commit this did not pass. A dispatch by hand on main works too.
+#
+# NO MODEL CALLS, and no secrets: every claude command used is local, and the
+# harness strips ANTHROPIC_* and CLAUDE_* from the environment.
+
+run-name: Plugin smoke ${{ inputs.version }} ${{ inputs.request && format('[{0}]', inputs.request) || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version expected in plugins/ezmodo/.claude-plugin/plugin.json. Refuses to test anything else."
+        required: true
+        type: string
+      claude_code_version:
+        description: "Claude Code to install. The monorepo passes its pin (plugin-smoke.yml)."
+        required: true
+        type: string
+      request:
+        description: "Set by the monorepo so it can find this run. Leave empty by hand."
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: plugin ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      # A Windows-only failure must not hide behind a cancelled macOS run.
+      fail-fast: false
+      matrix:
+        # Linux runs in the monorepo, on the same commit, before this.
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      CLAUDE_CODE_VERSION: ${{ inputs.claude_code_version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Claude Code needs Node >= 22.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check the version is the one requested
+        env:
+          EXPECTED: ${{ inputs.version }}
+        run: |
+          ACTUAL=$(node -p "require('./plugins/ezmodo/.claude-plugin/plugin.json').version")
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::plugin.json is $ACTUAL, dispatch asked for $EXPECTED"
+            exit 1
+          fi
+
+      - name: Install Claude Code ${{ env.CLAUDE_CODE_VERSION }}
+        run: |
+          npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+          # The package's postinstall puts the native binary at bin/claude.exe
+          # on every OS; run that rather than whichever shim npm made.
+          echo "CLAUDE_BIN=$(npm root -g)/@anthropic-ai/claude-code/bin/claude.exe" >> "$GITHUB_ENV"
+
+      - name: Harness unit tests
+        run: node --test scripts/ci/plugin-smoke.test.mjs
+
+      # The hook unit tests on this OS. They pin path.posix / path.win32 per
+      # case, and their end-to-end cases spawn the real hooks with this OS's
+      # paths.
+      - name: Install the hook test runner
+        working-directory: ci
+        run: npm install --no-audit --no-fund
+
+      - name: Hook unit tests
+        working-directory: ci
+        env:
+          BUILD_ENV: development
+          NODE_OPTIONS: --experimental-vm-modules
+        run: npx jest __tests__/plugin-hooks.test.js
+
+      - name: Validate, install and connect
+        run: node scripts/ci/plugin-smoke.mjs --claude "$CLAUDE_BIN" --junit "plugin-${{ runner.os }}.xml"
+
+      - name: Keep the JUnit report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-smoke-${{ runner.os }}
+          path: plugin-*.xml
+          if-no-files-found: warn
+          retention-days: 14
