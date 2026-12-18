@@ -283,6 +283,18 @@ manage_question action:"create" taskId:… kind:"todo" blocking:true
   anything that can wait.
 - **The person answering defaults to the one you work for.** Pass `ownerId`
   (or `requestedFrom` on a decision) only to ask someone else.
+- **Route a question the developer can't answer to the team whose topics
+  match, and keep the developer informed.** `get_current_project_context`
+  returns `routableTeams`: each team, the topics it answers and a line on
+  each. When the question is plainly another team's (a compliance rule, a
+  billing policy), pass `topic` (or `teamId`) and a one-line `routeReason`
+  on `manage_question` or `manage_decision` instead of asking the person you
+  work for. The team's default owner gets it and any member can answer; the
+  answer comes back through `answeredWhileAway` as usual. An unknown topic is
+  refused with the valid ones: pick again from that list, never fall back to
+  asking the developer silently. Then tell the developer, in your reply,
+  which team you asked and why. Sent it to the wrong team?
+  `manage_question action:"route"` with the right `teamId` or `topic`.
 - **Asking because the API can't do something?** Then the API has a gap. File
   it as a task too (`manage_task action:"create"`, same project, saying what
   the call would have needed), and mention its number in the question's body,
