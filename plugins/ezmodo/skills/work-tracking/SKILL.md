@@ -303,6 +303,8 @@ manage_question action:"create" taskId:… kind:"todo" blocking:true
   `get_task` both lead with **`answeredWhileAway`**: the questions answered,
   done, marked not needed or reopened since you last looked, plus decided task
   decisions. Each is shown once, so **act on it before anything else**.
+  Answers are per project: session start shows only those asked in this
+  checkout's project, and leaves the rest for sessions in their own project.
   `reopened:true` means the person took back their earlier answer: stop relying
   on it. A decision's outcome is in `answer.text` and `status`, and "Not
   needed" shows as `rejected`.
@@ -320,8 +322,10 @@ manage_question action:"create" taskId:… kind:"todo" blocking:true
   `answeredWhileAway`.
 - **Checking while the session runs:** `list_questions taskId:…
   answeredSince:<when you asked>` returns what changed since; `list_questions
-  unseen:true` gives the same list as `answeredWhileAway` across the
-  organization.
+  unseen:true` gives the same list as `answeredWhileAway`. With
+  `organizationId` it reads this checkout's project, or the `projectId` you
+  pass; over the remote connector, without a `projectId`, the whole
+  workspace.
 - **No longer needed?** `manage_question action:"withdraw"`, so it leaves the
   Inbox instead of waiting for someone.
 
